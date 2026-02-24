@@ -40,10 +40,14 @@
     <!-- Top Navigation Bar -->
     <nav class="navbar navbar-expand-lg navbar-admin">
         <div class="container-fluid">
-            <!-- Logo/Brand on left -->
-            <a class="navbar-brand" href="{{ route('dashboard') }}" {!! tooltip(siteSettings()->site_name ?? 'Attendance Management') !!}>
-                <i class="fas fa-chart-line"></i>
-                {{ textLimit(siteSettings()->site_name ?? 'Attendance Management', 15) }}
+            <a class="navbar-brand d-flex align-items-center" href="{{ route('dashboard') }}" {!! tooltip(siteSettings()->site_name ?? 'Shibu High School') !!}>
+                @if (isset(siteSettings()->logo) && file_exists(siteSettings()->logo))
+                    <img src="{{ asset(siteSettings()->logo) }}" alt="Logo"
+                        style="height: 40px; margin-right: 10px;">
+                @else
+                    <i class="fas fa-graduation-cap fa-lg mr-2 text-white"></i>
+                @endif
+                <span class="font-weight-bold" style="font-size: 1.2rem;">Shibu High School</span>
             </a>
 
             <!-- Mobile toggle button -->
@@ -67,9 +71,9 @@
                 <ul class="navbar-nav">
                     {{-- Manage Attendance --}}
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle {{ request()->routeIs(['attendance-summery', 'present-logs']) ? 'active' : '' }}"
+                        <a class="nav-link dropdown-toggle {{ request()->routeIs(['attendance-summery', 'present-logs', 'sync-attendance-page']) ? 'active' : '' }}"
                             href="#" id="attendanceDropdown" role="button" data-toggle="dropdown">
-                            <i class="fas fa-clock mr-1"></i> Manage Attendance
+                            <i class="fas fa-clock mr-1"></i> Attendance
                         </a>
                         <div class="dropdown-menu dropdown-menu-right">
                             <a class="dropdown-item {{ request()->routeIs('attendance-summery') ? 'active' : '' }}"
@@ -88,6 +92,11 @@
                                 href="{{ route('month-wise-user-summery') }}">
                                 <i class="fas fa-list mr-2"></i>Month Wise User Summary
                             </a>
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item {{ request()->routeIs('sync-attendance-page') ? 'active' : '' }}"
+                                href="{{ route('sync-attendance-page') }}">
+                                <i class="fas fa-sync-alt mr-2"></i> Sync Attendance
+                            </a>
                         </div>
                     </li>
 
@@ -95,7 +104,7 @@
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {{ request()->routeIs(['students.*', 'teachers.*', 'devices.*', 'classes.*', 'sections.*', 'subjects.*']) ? 'active' : '' }}"
                             href="#" id="configDropdown" role="button" data-toggle="dropdown">
-                            <i class="fas fa-cogs mr-1"></i> Configuration
+                            <i class="fas fa-cogs mr-1"></i> Admin
                         </a>
                         <div class="dropdown-menu dropdown-menu-right">
                             <a class="dropdown-item {{ request()->routeIs('students.*') ? 'active' : '' }}"
@@ -129,7 +138,7 @@
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {{ request()->routeIs(['exams.*']) ? 'active' : '' }}"
                             href="#" id="examsDropdown" role="button" data-toggle="dropdown">
-                            <i class="fas fa-pen-nib mr-1"></i> Exams
+                            <i class="fas fa-pen-nib mr-1"></i> Exam
                         </a>
                         <div class="dropdown-menu dropdown-menu-right">
                             <a class="dropdown-item {{ request()->routeIs('exams.index') || request()->routeIs('exams.create') || request()->routeIs('exams.edit') ? 'active' : '' }}"
@@ -139,6 +148,14 @@
                             <a class="dropdown-item {{ request()->routeIs('exams.form-fillup.index') ? 'active' : '' }}"
                                 href="{{ route('exams.form-fillup.index') }}">
                                 <i class="fas fa-edit mr-2"></i> Form Fill Up
+                            </a>
+                            <a class="dropdown-item {{ request()->routeIs('marks.entry.*') ? 'active' : '' }}"
+                                href="{{ route('marks.entry.index') }}">
+                                <i class="fas fa-list-ol mr-2"></i> Mark Entry
+                            </a>
+                            <a class="dropdown-item {{ request()->routeIs('results.generate.*') ? 'active' : '' }}"
+                                href="{{ route('results.generate.index') }}">
+                                <i class="fas fa-magic mr-2"></i> Generate Result
                             </a>
                             <a class="dropdown-item {{ request()->routeIs('exams.admit-card.index') ? 'active' : '' }}"
                                 href="{{ route('exams.admit-card.index') }}">
@@ -163,7 +180,7 @@
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {{ request()->routeIs('fees.*') ? 'active' : '' }}"
                             href="#" id="feesDropdown" role="button" data-toggle="dropdown">
-                            <i class="fas fa-money-bill-wave mr-1"></i> Fees
+                            <i class="fas fa-money-bill-wave mr-1"></i> Finance
                         </a>
                         <div class="dropdown-menu dropdown-menu-right">
                             <a class="dropdown-item {{ request()->routeIs('fees.types.index') ? 'active' : '' }}"
@@ -177,6 +194,43 @@
                             <a class="dropdown-item {{ request()->routeIs('fees.report.index') ? 'active' : '' }}"
                                 href="{{ route('fees.report.index') }}">
                                 <i class="fas fa-chart-bar mr-2"></i> Fee Report
+                            </a>
+                        </div>
+                    </li>
+
+                    {{-- Expenses Management --}}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="expenseDropdown" role="button"
+                            data-toggle="dropdown">
+                            <i class="fas fa-wallet mr-1"></i> Expense
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a class="dropdown-item" href="#">
+                                <i class="fas fa-list mr-2"></i> Categories
+                            </a>
+                            <a class="dropdown-item" href="#">
+                                <i class="fas fa-file-invoice-dollar mr-2"></i> Manage Expense
+                            </a>
+                        </div>
+                    </li>
+
+                    {{-- Website Management --}}
+                    <li class="nav-item dropdown {{ request()->routeIs('website.*') ? 'active' : '' }}">
+                        <a class="nav-link dropdown-toggle" href="#" id="websiteDropdown" role="button"
+                            data-toggle="dropdown">
+                            <i class="fas fa-globe mr-1"></i> Website
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a class="dropdown-item {{ request()->routeIs('website.sliders.*') ? 'active' : '' }}"
+                                href="{{ route('website.sliders.index') }}">
+                                <i class="fas fa-images mr-2"></i> Sliders
+                            </a>
+                            <a class="dropdown-item {{ request()->routeIs('website.notices.*') ? 'active' : '' }}"
+                                href="{{ route('website.notices.index') }}">
+                                <i class="fas fa-bullhorn mr-2"></i> Notices
+                            </a>
+                            <a class="dropdown-item" href="#">
+                                <i class="fas fa-info-circle mr-2"></i> About Us
                             </a>
                         </div>
                     </li>

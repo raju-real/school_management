@@ -65,6 +65,36 @@ class StudentController extends Controller
         return view('student.import');
     }
 
+    public function downloadDemoCsv()
+    {
+        $headers = [
+            'student_id', 'full_name', 'nick_name', 'class', 'section',
+            'roll', 'father_name', 'mother_name', 'father_mobile',
+            'mother_mobile', 'nationality', 'religion', 'gender'
+        ];
+
+        $demoData = [
+            ['10001', 'Md. Rahim Uddin', 'Rahim', '6', 'A', '01', 'Md. Karim Uddin', 'Fatema Begum', '01712345678', '01812345678', 'Bangladeshi', 'Islam', 'Male'],
+            ['10002', 'Fatema Akter', 'Fatema', '7', 'B', '05', 'Md. Jalal Uddin', 'Rahima Khatun', '01912345678', '01612345678', 'Bangladeshi', 'Islam', 'Female'],
+        ];
+
+        $callback = function () use ($headers, $demoData) {
+            $file = fopen('php://output', 'w');
+            // UTF-8 BOM for Excel compatibility
+            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            fputcsv($file, $headers);
+            foreach ($demoData as $row) {
+                fputcsv($file, $row);
+            }
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="students_demo_import.csv"',
+        ]);
+    }
+
     public function upload(Request $request)
     {
         $this->validate($request, [

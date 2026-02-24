@@ -14,12 +14,21 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 
 /*
+/*
 |--------------------------------------------------------------------------
-| Admin Routes
+| Frontend & Public Routes
 |--------------------------------------------------------------------------
 */
+Route::get('/', [\App\Http\Controllers\FrontendController::class, 'home'])->name('home');
+Route::get('/notices', [\App\Http\Controllers\FrontendController::class, 'notices'])->name('frontend.notices');
+Route::get('/result/search', [\App\Http\Controllers\FrontendController::class, 'searchResult'])->name('frontend.result.search');
 
-Route::view('/', 'auth.admin_login')->name('home');
+/*
+|--------------------------------------------------------------------------
+| Admin Authentication Routes
+|--------------------------------------------------------------------------
+*/
+Route::view('admin', 'auth.admin_login')->name('admin.login');
 //Route::post('admin-login', AdminLogin::class)->middleware('throttle:5,1')->name('admin-login');
 Route::post('admin-login', AdminLogin::class)->name('admin-login');
 Route::view('permission-denied', 'permission_denied')->name('permission-denied');
@@ -41,12 +50,15 @@ Route::middleware('auth')->group(function () {
     Route::resource('devices', DeviceController::class);
     Route::controller(DeviceController::class)->group(function () {
         Route::delete('remove-users/{device_id}', 'removeUsers')->name('devices.remove-users');
-        Route::get('test-connection/{device_id}', 'testConnection')->name('devices.test-connection');
+        Route::post('test-connection/{device_id}', 'testConnection')->name('devices.test-connection');
+        Route::post('device-users/{device_id}', 'deviceUsers')->name('devices.device-users');
+        Route::post('sync-attendance', 'syncAttendance')->name('devices.sync-attendance');
     });
     // Manage Student
     Route::get('students/sync', [StudentController::class, 'sync'])->name('students.sync');
     Route::get('students/push-to-device', [StudentController::class, 'pushToDevice'])->name('students.push-to-device');
     Route::get('students/import', [StudentController::class, 'import'])->name('students.import');
+    Route::get('students/demo-csv', [StudentController::class, 'downloadDemoCsv'])->name('students.demo-csv');
     Route::post('students/upload', [StudentController::class, 'upload'])->name('students.upload');
     Route::resource('students', StudentController::class);
     // Manage Teacher
@@ -60,6 +72,8 @@ Route::middleware('auth')->group(function () {
         Route::get('month-wise-present-report', 'monthWisePresentReport')->name('month-wise-present-report');
         Route::get('month-wise-user-summery', 'monthWiseUserSummery')->name('month-wise-user-summery');
         Route::get('track-attendance-location', 'trackLocation')->name('track-attendance-location');
+        // Sync Attendance
+        Route::get('sync-attendance-page', 'syncAttendancePage')->name('sync-attendance-page');
     });
     // Device Activity controller
     Route::controller(DeviceActivityController::class)->group(function () {
@@ -98,7 +112,10 @@ Route::middleware('auth')->group(function () {
     });
 
     // Logout
-    
+    Route::get('logout', function () {
+        Auth::logout();
+        return redirect()->route('admin.login');
+    })->name('logout');
     // ===================================================================
     // SCHOOL MANAGEMENT ROUTES
     // ===================================================================
@@ -111,6 +128,10 @@ Route::middleware('auth')->group(function () {
     Route::get('get-sections/{class_id}', function($class_id) {
         return response()->json(\App\Models\Section::where('class_id', $class_id)->orderBy('name')->get());
     })->name('get-sections');
+
+    Route::get('get-subjects/{class_id}', function($class_id) {
+        return response()->json(\App\Models\Subject::where('class_id', $class_id)->orderBy('subject_name')->get());
+    })->name('get-subjects');
 
     // Fee Management
     Route::controller(\App\Http\Controllers\FeeController::class)->prefix('fees')->name('fees.')->group(function () {
@@ -154,6 +175,33 @@ Route::middleware('auth')->group(function () {
         // Form Fill Up Report
         Route::get('form-fillup-report', 'formFillUpReportIndex')->name('form-fillup-report.index');
         Route::post('form-fillup-report/fetch', 'formFillUpReportFetch')->name('form-fillup-report.fetch');
+    });
+
+    // Website Content Management
+    Route::controller(\App\Http\Controllers\WebsiteController::class)->prefix('website')->name('website.')->group(function () {
+        // Sliders
+        Route::get('sliders', 'slidersIndex')->name('sliders.index');
+        Route::post('sliders', 'slidersStore')->name('sliders.store');
+        Route::put('sliders/{slider}', 'slidersUpdate')->name('sliders.update');
+        Route::delete('sliders/{slider}', 'slidersDestroy')->name('sliders.destroy');
+        
+        // Notices
+        Route::get('notices', 'noticesIndex')->name('notices.index');
+        Route::post('notices', 'noticesStore')->name('notices.store');
+        Route::put('notices/{notice}', 'noticesUpdate')->name('notices.update');
+        Route::delete('notices/{notice}', 'noticesDestroy')->name('notices.destroy');
+    });
+
+    // Mark Entry & Results
+    Route::controller(\App\Http\Controllers\MarkController::class)->prefix('marks')->name('marks.')->group(function () {
+        Route::get('entry', 'entryIndex')->name('entry.index');
+        Route::post('entry/fetch', 'entryFetch')->name('entry.fetch');
+        Route::post('entry/store', 'entryStore')->name('entry.store');
+    });
+
+    Route::controller(\App\Http\Controllers\ResultController::class)->prefix('results')->name('results.')->group(function () {
+        Route::get('generate', 'generateIndex')->name('generate.index');
+        Route::post('generate', 'generateProcess')->name('generate.process');
     });
 
 });

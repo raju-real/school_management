@@ -105,4 +105,9 @@ class AttendanceController extends Controller
             );
         }
     }
+
+    public function syncAttendancePage()
+    {
+        return view('attendance.sync_attendance');
+    }
 }

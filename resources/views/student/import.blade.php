@@ -10,17 +10,22 @@
     </div>
 
     <div class="card admin-card">
-        <div class="card-header">
+        <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="card-title"><i class="fas fa-file-excel mr-2"></i> Upload Students File</h5>
+            <a href="{{ route('students.demo-csv') }}" class="btn btn-success btn-sm">
+                <i class="fas fa-download mr-1"></i> Download Demo CSV
+            </a>
         </div>
         <div class="card-body">
             <div class="alert alert-info">
                 <strong>Important:</strong> Your Excel or CSV file must have exactly these header columns:
-                <br><code>student_id</code>, <code>full_name</code>, <code>nick_name</code>, <code>class_id</code>,
-                <code>section_id</code>, <code>roll</code>, <code>father_name</code>, <code>mother_name</code>,
+                <br><code>student_id</code>, <code>full_name</code>, <code>nick_name</code>, <code>class</code>,
+                <code>section</code>, <code>roll</code>, <code>father_name</code>, <code>mother_name</code>,
                 <code>father_mobile</code>,
                 <code>mother_mobile</code>, <code>nationality</code>, <code>religion</code>, <code>gender</code>.
                 <br><code>student_id</code> and <code>full_name</code> are required.
+                <br><strong>Note:</strong> For <code>class</code> use the class <strong>numeric value</strong> (e.g. 6, 7,
+                10) and for <code>section</code> use the section <strong>name</strong> (e.g. A, B).
             </div>
 
             <form action="{{ route('students.upload') }}" method="POST" enctype="multipart/form-data" id="prevent-form">

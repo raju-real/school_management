@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AttendanceLog;
 use App\Models\Device;
 use App\Services\ZkTecoService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -157,14 +159,169 @@ class DeviceController extends Controller
     {
         try {
             $device = Device::findOrFail($id);
-            $zk = $this->zkService->connect($device);
-            if ($zk) {
-                $this->zkService->disconnect($zk);
-                return redirect()->route('devices.show', $id)->with(successMessage("Device Connected Successfully"));
+
+            if (empty(trim($device->ip_address))) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'IP address is not configured for this device.'
+                ]);
             }
-            return redirect()->route('devices.show', $id)->with(dangerMessage("Connection Failed!"));
+
+            $zk = $this->zkService->connect($device);
+
+            if ($zk) {
+                $deviceName = $zk->deviceName() ?: $device->name;
+                $serialNumber = $zk->serialNumber() ?: 'N/A';
+                $this->zkService->disconnect($zk);
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Device connected successfully!',
+                    'device_name' => $deviceName,
+                    'serial_number' => $serialNumber,
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'error',
+                'message' => "Connection failed! Could not reach device at {$device->ip_address}:{$device->device_port}. Please check: (1) Device is powered on, (2) IP address is correct, (3) Device is on the same network, (4) Port is correct."
+            ]);
         } catch (\Throwable $e) {
-            return redirect()->route('devices.show', $id)->with(dangerMessage("Connection Error: " . $e->getMessage()));
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Connection error: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    public function deviceUsers($id)
+    {
+        try {
+            $device = Device::findOrFail($id);
+            $zk = $this->zkService->connect($device);
+
+            if (!$zk) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "Could not connect to device \"{$device->name}\" at {$device->ip_address}:{$device->device_port}."
+                ]);
+            }
+
+            $users = $this->zkService->getUsers($zk);
+            $this->zkService->disconnect($zk);
+
+            $roleMap = [0 => 'User', 14 => 'Admin'];
+
+            $formattedUsers = collect($users)->map(function ($user) use ($roleMap) {
+                return [
+                    'uid'    => $user['uid'] ?? '',
+                    'userid' => $user['userid'] ?? '',
+                    'name'   => $user['name'] ?? '',
+                    'role'   => $roleMap[$user['role'] ?? 0] ?? 'User',
+                    'cardno' => $user['cardno'] ?? '',
+                ];
+            })->values()->toArray();
+
+            return response()->json([
+                'status'      => 'success',
+                'device_name' => $device->name,
+                'total'       => count($formattedUsers),
+                'users'       => $formattedUsers,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Error fetching users: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Sync attendance from device(s) — AJAX
+     */
+    public function syncAttendance(Request $request)
+    {
+        $request->validate([
+            'sync_date'   => 'required|date',
+            'device_id'   => 'nullable|string', // 'all' or device id
+        ]);
+
+        try {
+            $syncDate = Carbon::parse($request->sync_date)->toDateString();
+            $deviceId = $request->device_id;
+
+            // Get devices
+            if ($deviceId && $deviceId !== 'all') {
+                $devices = Device::where('id', $deviceId)->where('status', 'active')->get();
+            } else {
+                $devices = Device::where('status', 'active')->get();
+            }
+
+            if ($devices->isEmpty()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'No active device(s) found.'
+                ]);
+            }
+
+            $totalSynced = 0;
+            $failedDevices = [];
+
+            foreach ($devices as $device) {
+                $zk = $this->zkService->connect($device);
+                if (!$zk) {
+                    $failedDevices[] = $device->name;
+                    continue;
+                }
+
+                $logs = $this->zkService->getAttendance($zk);
+                $filteredLogs = $this->zkService->filterAttendance($logs, $syncDate, $syncDate);
+
+                foreach ($filteredLogs as $log) {
+                    $punchTime = Carbon::parse($log['timestamp']);
+                    $created = AttendanceLog::firstOrCreate(
+                        [
+                            'employee_id'  => $log['id'],
+                            'device_id'    => $device->id,
+                            'punch_time'   => $punchTime->format('Y-m-d H:i:s'),
+                        ],
+                        [
+                            'device_serial' => $device->serial_no,
+                            'type'          => $this->mapPunchType($log['type'] ?? null),
+                        ]
+                    );
+                    if ($created->wasRecentlyCreated) {
+                        $totalSynced++;
+                    }
+                }
+
+                $this->zkService->disconnect($zk);
+            }
+
+            $message = "Attendance synced successfully! {$totalSynced} new record(s) added for {$syncDate}.";
+            if (!empty($failedDevices)) {
+                $message .= ' Failed to connect: ' . implode(', ', $failedDevices) . '.';
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => $message,
+                'synced'  => $totalSynced,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Sync error: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    protected function mapPunchType($type): string
+    {
+        switch ((int) $type) {
+            case 0:  return 'IN';
+            case 1:  return 'OUT';
+            default: return 'UNKNOWN';
         }
     }
 }

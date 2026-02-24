@@ -12,8 +12,14 @@ class FeeCollection extends Model
     protected $fillable = [
         'student_id', 'fee_type_id', 'student_exam_id',
         'transaction_id', 'amount', 'extra_amount',
-        'payment_status', 'collection_date', 'academic_year', 'note'
+        'waiver', 'payment_status', 'collection_date',
+        'academic_year', 'note', 'collected_by'
     ];
+
+    public function collector()
+    {
+        return $this->belongsTo(User::class, 'collected_by');
+    }
 
     public function student()
     {

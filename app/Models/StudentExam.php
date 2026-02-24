@@ -35,4 +35,9 @@ class StudentExam extends Model
     {
         return $this->hasMany(StudentExamSubject::class, 'student_exam_id');
     }
+
+    public function marks()
+    {
+        return $this->hasMany(Mark::class, 'student_exam_id');
+    }
 }

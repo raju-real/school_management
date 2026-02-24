@@ -63,15 +63,18 @@ class FeeController extends Controller
         $feeTypes       = FeeType::where('is_active', true)->get();
         $student_id     = $request->student_id;
         $class_id       = $request->class_id;
+        $section_id     = $request->section_id;
         $roll           = $request->roll;
 
-        if ($student_id || ($class_id && $roll)) {
+        if ($student_id || ($class_id && $section_id && $roll)) {
             $query = Student::with(['schoolClass', 'section']);
 
             if ($student_id) {
                 $query->where('student_id', $student_id);
-            } elseif ($class_id && $roll) {
-                $query->where('class_id', $class_id)->where('roll', $roll);
+            } elseif ($class_id && $section_id && $roll) {
+                $query->where('class_id', $class_id)
+                      ->where('section_id', $section_id)
+                      ->where('roll', $roll);
             }
 
             $studentDetails = $query->first();
@@ -86,7 +89,7 @@ class FeeController extends Controller
                 ->get();
         }
 
-        return view('fees.collect', compact('studentDetails', 'collections', 'feeTypes', 'student_id', 'class_id', 'roll'));
+        return view('fees.collect', compact('studentDetails', 'collections', 'feeTypes', 'student_id', 'class_id', 'section_id', 'roll'));
     }
 
     public function collectStore(Request $request)
@@ -96,6 +99,7 @@ class FeeController extends Controller
             'fee_type_id'     => 'required|exists:fee_types,id',
             'amount'          => 'required|numeric|min:0',
             'extra_amount'    => 'nullable|numeric|min:0',
+            'waiver'          => 'nullable|numeric|min:0',
             'payment_status'  => 'required|in:paid,due',
             'collection_date' => 'required|date',
             'note'            => 'nullable|string',
@@ -116,10 +120,12 @@ class FeeController extends Controller
             'transaction_id'  => $trans_id,
             'amount'          => $request->amount,
             'extra_amount'    => $request->extra_amount ?? 0,
+            'waiver'          => $request->waiver ?? 0,
             'payment_status'  => $request->payment_status,
             'collection_date' => Carbon::parse($request->collection_date)->format('Y-m-d'),
             'academic_year'   => $request->academic_year,
             'note'            => $request->note,
+            'collected_by'    => auth()->id(),
         ]);
 
         $msg = $request->payment_status === 'paid'
